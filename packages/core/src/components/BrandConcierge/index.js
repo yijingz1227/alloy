@@ -18,6 +18,8 @@ import createGetEcidFromCookie from "../../utils/createDecodeKndctrCookie.js";
 import createSendConversationServiceRequest from "./createSendConversationServiceRequest.js";
 import configValidators from "./configValidators.js";
 import { SOURCES_QUERY_PARAM } from "./constants.js";
+import createVoiceTransport from "./createVoiceTransport.js";
+import createVoiceCommands from "./createVoiceCommands.js";
 
 const createConciergeComponent = ({
   loggingCookieJar,
@@ -65,6 +67,22 @@ const createConciergeComponent = ({
     session,
   });
 
+  const transport = createVoiceTransport({ logger });
+  const voiceCommands = createVoiceCommands({
+    transport,
+    eventManager,
+    config,
+    logger,
+    sendConversationServiceRequest,
+    buildEndpointUrl,
+    cookieTransfer,
+    createResponse,
+    decodeKndctrCookie,
+    lifecycle,
+    consent,
+    session,
+  });
+
   return {
     lifecycle: {
       onBeforeEvent({ event }) {
@@ -82,6 +100,7 @@ const createConciergeComponent = ({
         optionsValidator: (options) => validateMessage({ options }),
         run: sendConversationEvent,
       },
+      ...voiceCommands,
     },
   };
 };

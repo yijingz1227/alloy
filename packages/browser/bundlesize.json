@@ -1,13 +1,13 @@
 {
   "dist/alloy.js": {
-    "uncompressedSize": 765533,
-    "gzippedSize": 126350,
-    "brotiliSize": 97112
+    "uncompressedSize": 1925427,
+    "gzippedSize": 359930,
+    "brotiliSize": 276820
   },
   "dist/alloy.min.js": {
-    "uncompressedSize": 157549,
-    "gzippedSize": 52700,
-    "brotiliSize": 45353
+    "uncompressedSize": 633141,
+    "gzippedSize": 173062,
+    "brotiliSize": 143709
   },
   "dist/alloyServiceWorker.js": {
     "uncompressedSize": 19625,
