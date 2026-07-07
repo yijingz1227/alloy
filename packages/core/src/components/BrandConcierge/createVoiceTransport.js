@@ -20,6 +20,12 @@ import {
 
 const TEXT_INPUT_TOPIC = "bc-text-input";
 
+const AUDIO_CAPTURE_DEFAULTS = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
 const AUTOPLAY_GESTURE_EVENTS = [
   "click",
   "touchstart",
@@ -47,17 +53,27 @@ export default ({ logger }) => {
       return micPermissionPromise;
     }
 
+    // createLocalAudioTrack() pops the browser permission dialog immediately on
+    // the user gesture and resolves as soon as permission is granted — it does
+    // NOT wait for a room connection, so awaiting it (in bootstrapVoice) can't
+    // deadlock against connect. We then start the pre-connect buffer on the
+    // track so speech captured before the room connects + the agent subscribes
+    // is recorded locally and flushed once the track is published (see
+    // connectRoom). We deliberately avoid setMicrophoneEnabled(preConnectBuffer)
+    // here because it couples capture with publishing, and publishing blocks on
+    // the (not-yet-connected) engine until a 15s timeout.
     logger.info("voiceTransport: requesting mic permission (pre-acquire)");
     const t0 = performance.now();
-    micPermissionPromise = createLocalAudioTrack({
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    })
+    micPermissionPromise = createLocalAudioTrack(AUDIO_CAPTURE_DEFAULTS)
       .then((track) => {
         preAcquiredTrack = track;
+        // @internal API (livekit-client is pinned at 2.18.1): begins recording
+        // the mic into an in-memory buffer that publishTrack() flushes to the
+        // agent over the lk.agent.pre-connect-audio-buffer byte stream. Buffer
+        // auto-stops after 10s if the track is never published.
+        track.startPreConnectBuffer();
         logger.info(
-          `voiceTransport: mic permission granted, elapsed=${(performance.now() - t0).toFixed(1)}ms`,
+          `voiceTransport: mic permission granted, pre-connect buffer started, elapsed=${(performance.now() - t0).toFixed(1)}ms`,
         );
       })
       .catch((err) => {
@@ -298,8 +314,14 @@ export default ({ logger }) => {
     );
 
     if (localTrack) {
+      // Publishing a track whose pre-connect buffer is active (started in
+      // requestMicPermission) makes livekit-client flush the buffered audio to
+      // the agent over the lk.agent.pre-connect-audio-buffer byte stream, so
+      // speech captured before connect isn't lost.
       await room.localParticipant.publishTrack(localTrack);
-      logger.info("voiceTransport: local audio track published");
+      logger.info(
+        "voiceTransport: local audio track published, pre-connect buffer flushed",
+      );
       const stream = localTrack.mediaStream;
       if (stream) {
         callbacks.onLocalTrackPublished(stream);
